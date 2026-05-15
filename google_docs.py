@@ -47,7 +47,7 @@ def _get_tab_id(service, doc_id: str, tab_name: str) -> str:
     """
     doc = service.documents().get(
         documentId=doc_id,
-        includeTabsContent=False,
+        includeTabsContent=True,
     ).execute()
 
     for tab in doc.get("tabs", []):
