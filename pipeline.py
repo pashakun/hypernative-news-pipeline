@@ -22,6 +22,7 @@ from typing import Optional
 import feedparser
 import requests
 from anthropic import Anthropic
+from langdetect import detect, LangDetectException
 
 from prompts import (
     CLASSIFIER_SYSTEM, CLASSIFIER_USER,
@@ -92,6 +93,17 @@ def _truncate(text: str, max_chars: int = MAX_ARTICLE_CHARS) -> str:
     return text[:max_chars] + "... [truncated]"
 
 
+def _is_english(title: str, summary: str) -> bool:
+    """Return True if the article appears to be written in English."""
+    # Use title + opening summary for detection — more text = more reliable result
+    sample = f"{title} {summary[:500]}"
+    try:
+        return detect(sample) == "en"
+    except LangDetectException:
+        # Too little text to detect — assume English to avoid dropping short articles
+        return True
+
+
 def _is_competitor_primary(title: str, summary: str) -> bool:
     """Heuristic: return True if a competitor is the primary subject."""
     combined = (title + " " + summary).lower()
@@ -155,8 +167,14 @@ def fetch_articles(not_before: datetime) -> list[dict]:
                 body = re.sub(r"<[^>]+>", " ", body)
                 body = re.sub(r"\s+", " ", body).strip()
 
+                # Skip non-English articles
+                title = entry.get("title", "")
+                if not _is_english(title, body):
+                    logger.debug("Skipping non-English article: %s", title)
+                    continue
+
                 articles.append({
-                    "title": entry.get("title", "Untitled"),
+                    "title": title or "Untitled",
                     "url": url,
                     "source": source["name"],
                     "bucket": source["bucket"],
