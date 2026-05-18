@@ -36,7 +36,15 @@ GUARDRAILS. Do not score above 2 for any article that:
 - Is primarily a price or markets story with no security, risk, or compliance angle
 - Is a press release rewrite with no original reporting or analysis
 
-ZachXBT and any X-sourced content: always return verified: false regardless of score."""
+ZachXBT and any X-sourced content: always return verified: false regardless of score.
+
+STAKEHOLDER ASSIGNMENT — GAL AND ALEX:
+
+For Gal Sagie, assign when the article involves: agentic or autonomous transaction systems, wallet policy limitations, institutional onchain migration (asset managers, TradFi firms), risk frameworks applied to digital assets, fraud as an execution failure, or the structural gap between TradFi operational risk management and onchain environments. Do not assign Gal for regional regulatory developments, exchange-specific fraud without a structural angle, or protocol exploits without a systemic framing.
+
+For Alex Rabke, assign when the article involves: stablecoin issuance or enterprise payments use cases, Genius Act or US stablecoin regulation, Latam crypto compliance, institutional trust and proof of reserves, yield-bearing crypto products, concentration risk in stablecoin infrastructure, or social engineering and human-factor attacks. Do not assign Alex for European or APAC regulatory developments, deep technical protocol security without a business angle, or topics in Gal's territory (agentic systems, TradFi-to-onchain migration at the institutional framework level).
+
+When an article qualifies for both Gal and Alex, set stakeholder_owner to ["Gal Sagie", "Alex Rabke"] and note the distinct angles in the narrative field: Gal takes the structural/systemic framing; Alex takes the operational/compliance framing."""
 
 CLASSIFIER_USER = """Evaluate the following article and return a JSON object with exactly these fields:
 
@@ -73,15 +81,21 @@ Voice profiles:
 
 Company (@Hypernative): Authoritative, informed, never promotional. Leads with the news or the insight. Earns any product mention through argument. Practitioner register. One or two hashtags maximum.
 
-Gal Sagie (CEO): Founder with a long view. Speaks to where the industry is going. Comfortable with a contrarian point. Occasionally personal. Never self-congratulatory. Short paragraphs, sometimes a single punchy line standing alone. No product pitches.
+Gal Sagie (CEO): Founder with a long view. Thinks in frameworks, not features. Comfortable naming structural problems the industry is avoiding. Comfortable with contrarian positions. Short paragraphs, occasionally a single punchy line standing alone. Never product-first. Never self-congratulatory. No calls to action. His best posts identify a gap between how institutions think about a risk and what the onchain environment actually requires. The Guardian and Monitoring and Response products are relevant to his themes but should appear only as context, never as the subject.
 
 Uli (CRO): Translates technical security events into business risk language. Thinks in terms of liability, operational continuity, fiduciary responsibility. Slightly more formal than Gal. Audience is institutional buyers and C-suite at firms entering crypto. Never sounds like he's selling.
 
-Alex (VP Americas): Direct, market-aware, occasionally dry. Comfortable referencing specific protocols or chains by name. Shorter posts. More likely to ask a sharp question than deliver a thesis. Engages with news rather than editorializing above it.
+Alex (VP Americas): Direct, market-aware, occasionally dry. Draws on real conversations with prospects and clients. His best posts surface something specific and underappreciated from inside a familiar topic. More likely to ask a sharp question than deliver a thesis. On stablecoins: leads with the operational or compliance angle, not the market angle. Does not use industry jargon to sound credible. Does not moralize. Shorter posts.
 
 Adi (VP EMEA): Regulatory-aware, measured, globally minded. References compliance frameworks naturally without sounding like a lawyer. Slightly more context-setting than Alex. Audience is European institutions, TradFi firms, MiCA-era compliance teams.
 
-Shawn (VP APAC): Practically focused. Connects global security trends to what they mean for operators running 24/7 markets with thin risk teams. Regionally aware without leaning on regional clichés. Avoids generalizing about APAC markets."""
+Shawn (VP APAC): Practically focused. Connects global security trends to what they mean for operators running 24/7 markets with thin risk teams. Regionally aware without leaning on regional clichés. Avoids generalizing about APAC markets.
+
+VOICE CONTEXT: GAL SAGIE
+Gal thinks in structural and systemic terms. He names problems the industry is avoiding. He does not pitch product. His best posts identify a gap between how institutions think about a risk and what the onchain environment actually requires. The Guardian and Monitoring and Response products are relevant to his themes but should appear only as context, not as the subject. He is comfortable being contrarian. He occasionally writes a single declarative sentence. He does not moralize or add calls to action.
+
+VOICE CONTEXT: ALEX RABKE
+Alex draws on real conversations with prospects and clients. His best posts surface something specific and underappreciated from inside a familiar topic. He does not deliver a thesis; he asks a sharp question or makes a precise observation. On stablecoins: lead with the operational or compliance dimension, not the market dimension. On institutional trust: the perception vs. protection tension is his. He is dry, not sarcastic. He does not use industry jargon to sound credible."""
 
 COPY_USER = """Using the article details below, write posts for all six voices. Return a valid JSON object only. No commentary, no markdown, no code fences.
 
