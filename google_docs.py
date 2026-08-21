@@ -2,8 +2,9 @@
 Google Docs integration for the Hypernative news pipeline.
 
 Authenticates via a service account and appends approved social copy to the
-correct voice tab in the shared Google Doc. Each entry is stamped with a UTC
-timestamp and separated from the next by a divider line.
+correct voice tab in the shared Google Doc. Each entry is headed by an H3
+subhead in the form "{title} - {source} - {date}" and separated from the
+next by a divider line.
 """
 
 import json
@@ -40,9 +41,13 @@ def _get_service():
     return build("docs", "v1", credentials=creds)
 
 
-def _get_tab_id(service, doc_id: str, tab_name: str) -> str:
+def _get_tab_info(service, doc_id: str, tab_name: str) -> tuple[str, int]:
     """
-    Return the internal tabId for the tab whose title matches `tab_name`.
+    Return (tab_id, insert_index) for the named tab.
+
+    insert_index is the position just before the body's mandatory final newline —
+    the correct point for inserting new content with known absolute indices.
+
     Raises ValueError if no matching tab is found.
     """
     doc = service.documents().get(
@@ -53,7 +58,16 @@ def _get_tab_id(service, doc_id: str, tab_name: str) -> str:
     for tab in doc.get("tabs", []):
         props = tab.get("tabProperties", {})
         if props.get("title") == tab_name:
-            return props["tabId"]
+            tab_id = props["tabId"]
+            body_content = (
+                tab.get("documentTab", {})
+                   .get("body", {})
+                   .get("content", [])
+            )
+            # The last element's endIndex is the exclusive end of the body.
+            # The mandatory final \n sits at endIndex - 1; insert just before it.
+            insert_index = body_content[-1]["endIndex"] - 1 if body_content else 1
+            return tab_id, insert_index
 
     raise ValueError(
         f"Tab '{tab_name}' not found in document '{doc_id}'. "
@@ -62,19 +76,40 @@ def _get_tab_id(service, doc_id: str, tab_name: str) -> str:
     )
 
 
-def append_copy(tab_name: str, copy_text: str) -> None:
+def _format_pub_date(date_str: str) -> str:
+    """Convert 'YYYY-MM-DD' (or 'YYYY-MM-DD HH:MM') to 'Month D, YYYY'."""
+    try:
+        dt = datetime.strptime(date_str[:10], "%Y-%m-%d")
+        return f"{dt.strftime('%B')} {dt.day}, {dt.year}"
+    except ValueError:
+        return date_str
+
+
+def append_copy(
+    tab_name: str,
+    copy_text: str,
+    title: str | None = None,
+    source: str | None = None,
+    pub_date: str | None = None,
+    url: str | None = None,
+) -> None:
     """
     Append approved copy to the named tab in the Google Doc.
 
-    Each entry is formatted as:
+    When title/source/pub_date are provided, the entry is formatted as:
 
-        2024-01-15 14:32 UTC
+        [H3] {title} - {source} - {formatted_date}
+        {url}
         <copy text>
         ————————————————————————————————————————
 
     Args:
         tab_name:  Exact title of the destination tab (e.g. "Gal", "Company").
         copy_text: The approved post copy to append.
+        title:     Article title used as the H3 subhead summary.
+        source:    Publication name (e.g. "CoinDesk").
+        pub_date:  Publication date string in 'YYYY-MM-DD' format.
+        url:       Article URL inserted as plain text below the H3 heading.
 
     Raises:
         EnvironmentError: If required env vars are missing.
@@ -86,30 +121,67 @@ def append_copy(tab_name: str, copy_text: str) -> None:
         raise EnvironmentError("GOOGLE_DOC_ID is not set.")
 
     service = _get_service()
-    tab_id = _get_tab_id(service, doc_id, tab_name)
+    tab_id, insert_index = _get_tab_info(service, doc_id, tab_name)
 
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    # Leading newline ensures the entry starts on its own line
-    entry = f"\n{timestamp}\n{copy_text}\n{'—' * 40}\n"
+    divider = "—" * 40
+
+    if title or source or pub_date:
+        date_str = _format_pub_date(pub_date) if pub_date else ""
+        parts = [p for p in [title, source, date_str] if p]
+        heading = " - ".join(parts)
+
+        # Text inserted at insert_index (just before the body's final \n):
+        #   offset +0 : \n           — paragraph break after existing content
+        #   offset +1 : heading      — H3 paragraph (styled below)
+        #   offset +1+len(heading) : \n  — heading paragraph terminator
+        #   ... url (if present), copy, and divider follow
+        url_line = f"{url}\n" if url else ""
+        text_to_insert = f"\n{heading}\n{url_line}{copy_text}\n{divider}\n"
+        heading_start = insert_index + 1
+        heading_end = heading_start + len(heading) + 1  # includes \n terminator
+
+        requests = [
+            {
+                "insertText": {
+                    "location": {
+                        "index": insert_index,
+                        "tabId": tab_id,
+                    },
+                    "text": text_to_insert,
+                }
+            },
+            {
+                "updateParagraphStyle": {
+                    "range": {
+                        "startIndex": heading_start,
+                        "endIndex": heading_end,
+                        "tabId": tab_id,
+                    },
+                    "paragraphStyle": {
+                        "namedStyleType": "HEADING_3",
+                    },
+                    "fields": "namedStyleType",
+                }
+            },
+        ]
+    else:
+        # Fallback when article metadata is unavailable
+        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        requests = [
+            {
+                "insertText": {
+                    "endOfSegmentLocation": {
+                        "tabId": tab_id,
+                    },
+                    "text": f"\n{timestamp}\n{copy_text}\n{divider}\n",
+                }
+            }
+        ]
 
     try:
         service.documents().batchUpdate(
             documentId=doc_id,
-            body={
-                "requests": [
-                    {
-                        "insertText": {
-                            # endOfSegmentLocation automatically finds the last
-                            # character in the tab body — no need to read the
-                            # document length first.
-                            "endOfSegmentLocation": {
-                                "tabId": tab_id,
-                            },
-                            "text": entry,
-                        }
-                    }
-                ]
-            },
+            body={"requests": requests},
         ).execute()
     except HttpError as exc:
         logger.error(

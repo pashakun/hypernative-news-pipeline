@@ -181,6 +181,7 @@ def fetch_articles(not_before: datetime) -> list[dict]:
                     "summary": _truncate(body),
                     "unverified": source.get("unverified", False),
                     "priority_entity": source.get("priority_entity", False),
+                    "paywall": source.get("paywall", False),
                     "published": pub_dt.isoformat(),
                 })
 
@@ -218,6 +219,8 @@ def classify_article(article: dict) -> Optional[dict]:
         source=article["source"],
         text=article["summary"],
     )
+    if article.get("paywall"):
+        user_prompt += "\n\nNote: this source is paywalled. Only a headline and short preview are available. Score and classify based on what is present; do not infer article content beyond what is shown."
 
     try:
         raw = _call_claude(CLASSIFIER_SYSTEM, user_prompt)
@@ -262,6 +265,8 @@ def generate_copy(article: dict, classification: dict) -> Optional[dict]:
         narrative=classification["narrative"],
         angle=classification["angle"],
     )
+    if article.get("paywall"):
+        user_prompt += "\n\nNote: this source is paywalled. Only a headline and short preview are available. Generate copy from what is present. Do not infer or assert details not in the text. Posts should be framed around what the headline signals, not what the full article might contain. The article attribution rule still applies: reference the publication by name."
 
     try:
         raw = _call_claude(COPY_SYSTEM, user_prompt)

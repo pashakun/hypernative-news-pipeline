@@ -6,7 +6,8 @@ Exposes a single POST /slack/events endpoint that:
   - Listens for reaction_added events
   - Ignores everything except ✅ (white_check_mark) reactions
   - Parses the reacted-to message to identify the voice and extract the copy
-  - Appends the copy to the correct Google Doc tab
+  - Fetches the parent message to extract article title, source, and date
+  - Appends the copy (with H3 heading) to the correct Google Doc tab
   - Posts a confirmation (or error) reply in the same Slack thread
 
 Slack requires a response within 3 seconds. All processing runs in a
@@ -86,6 +87,55 @@ def _extract_copy(text: str) -> str | None:
     return match.group(1).strip()
 
 
+def _fetch_article_metadata(
+    slack_client: WebClient, channel: str, thread_ts: str
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """
+    Fetch the parent message of a thread and extract article metadata.
+
+    The parent message structure (set by slack_digest.py) is:
+        text  = article title (plaintext fallback)
+        blocks[0].text.text = "{icon} *<url|title>*\n_{source}_ — {date}"
+
+    Returns (title, source, pub_date, url) where pub_date is 'YYYY-MM-DD',
+    or (None, None, None, None) if the parent cannot be fetched or parsed.
+    """
+    try:
+        resp = slack_client.conversations_history(
+            channel=channel,
+            latest=thread_ts,
+            limit=1,
+            inclusive=True,
+        )
+        messages = resp.get("messages", [])
+        if not messages:
+            return None, None, None, None
+        parent = messages[0]
+    except SlackApiError as exc:
+        logger.warning("Could not fetch parent message for article metadata: %s", exc)
+        return None, None, None, None
+
+    title: str | None = parent.get("text") or None
+
+    source: str | None = None
+    pub_date: str | None = None
+    url: str | None = None
+    blocks = parent.get("blocks", [])
+    if blocks:
+        block_text = blocks[0].get("text", {}).get("text", "")
+        url_match = re.search(r"<(https?://[^|>]+)\|", block_text)
+        source_match = re.search(r"_([^_]+)_\s+—", block_text)
+        date_match = re.search(r"—\s+(\d{4}-\d{2}-\d{2})", block_text)
+        if url_match:
+            url = url_match.group(1)
+        if source_match:
+            source = source_match.group(1).strip()
+        if date_match:
+            pub_date = date_match.group(1)
+
+    return title, source, pub_date, url
+
+
 # ---------------------------------------------------------------------------
 # Signature verification
 # ---------------------------------------------------------------------------
@@ -117,10 +167,8 @@ def _process_reaction(channel: str, ts: str) -> None:
     """
     slack_client = WebClient(token=os.environ["SLACK_BOT_TOKEN"])
 
-    # --- Fetch the message content ---
+    # --- Fetch the reacted-to message (the thread reply with copy) ---
     try:
-        # reactions.get returns the full message object for the given ts,
-        # including text and thread_ts (if it's a thread reply).
         response = slack_client.reactions_get(
             channel=channel,
             timestamp=ts,
@@ -128,8 +176,8 @@ def _process_reaction(channel: str, ts: str) -> None:
         )
         message = response["message"]
         text: str = message.get("text", "")
-        # If the message is a thread reply, thread_ts is the parent timestamp.
-        # Fall back to ts so chat_postMessage still creates/continues a thread.
+        # thread_ts is the parent message timestamp; falls back to ts if this
+        # is itself a top-level message.
         thread_ts: str = message.get("thread_ts", ts)
     except SlackApiError as exc:
         logger.error(
@@ -137,7 +185,7 @@ def _process_reaction(channel: str, ts: str) -> None:
         )
         return
 
-    # --- Parse the message ---
+    # --- Parse voice and copy from the thread reply ---
     tab_name = _extract_voice(text)
     copy_text = _extract_copy(text)
 
@@ -149,9 +197,23 @@ def _process_reaction(channel: str, ts: str) -> None:
         )
         return
 
+    # --- Fetch article metadata from the parent message ---
+    title = source = pub_date = url = None
+    if thread_ts != ts:
+        title, source, pub_date, url = _fetch_article_metadata(
+            slack_client, channel, thread_ts
+        )
+
     # --- Write to Google Docs ---
     try:
-        append_copy(tab_name, copy_text)
+        append_copy(
+            tab_name,
+            copy_text,
+            title=title,
+            source=source,
+            pub_date=pub_date,
+            url=url,
+        )
         reply = f"✅ Added to *{tab_name}* tab in the Google Doc."
     except Exception as exc:
         logger.error("Google Docs append failed for tab '%s': %s", tab_name, exc)

@@ -15,21 +15,7 @@ SOURCES = [
         "unverified": False,
         "priority_entity": False,
     },
-    {
-        "name": "Immunefi",
-        "url": "https://immunefi.com/blog/rss.xml",
-        "bucket": "security",
-        "unverified": False,
-        "priority_entity": False,
-    },
-    {
-        "name": "CertiK",
-        "url": "https://www.certik.com/resources/blog/rss.xml",
-        "bucket": "security",
-        "unverified": False,
-        "priority_entity": False,
-    },
-    {
+{
         "name": "Scam Sniffer",
         "url": "https://scamsniffer.io/feed",
         "bucket": "security",
@@ -123,6 +109,115 @@ SOURCES = [
     },
 
     # -------------------------
+    # Paywalled / Preview-only
+    # (headline + snippet via RSS; copy generation skipped)
+    # -------------------------
+    {
+        "name": "Bloomberg Markets",
+        "url": "https://feeds.bloomberg.com/markets/news.rss",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "Bloomberg Technology",
+        "url": "https://feeds.bloomberg.com/technology/news.rss",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "Bloomberg Politics",
+        "url": "https://feeds.bloomberg.com/politics/news.rss",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "WSJ Markets",
+        "url": "https://feeds.a.dj.com/rss/RSSMarketsMain.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "WSJ Business",
+        "url": "https://feeds.a.dj.com/rss/WSJcomUSBusiness.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "WSJ Tech",
+        "url": "https://feeds.a.dj.com/rss/RSSWSJD.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "Financial Times",
+        "url": "https://www.ft.com/rss/home",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "The Economist (Finance)",
+        "url": "https://www.economist.com/finance-and-economics/rss.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "The Economist (Business)",
+        "url": "https://www.economist.com/business/rss.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "The Economist (Leaders)",
+        "url": "https://www.economist.com/leaders/rss.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "NYT Business",
+        "url": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "NYT Technology",
+        "url": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+    {
+        "name": "NYT Economy",
+        "url": "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml",
+        "bucket": "institutional",
+        "unverified": False,
+        "priority_entity": False,
+        "paywall": True,
+    },
+
+    # -------------------------
     # L1 / L2 / Infrastructure
     # -------------------------
     {
@@ -160,13 +255,7 @@ SOURCES = [
         "unverified": False,
         "priority_entity": True,
     },
-    {
-        "name": "Fireblocks",
-        "url": "https://www.fireblocks.com/blog/feed/",
-        "bucket": "infrastructure",
-        "unverified": False,
-        "priority_entity": True,
-    },
+
 ]
 
 # Priority entities for score escalation logic

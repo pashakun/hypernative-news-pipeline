@@ -75,9 +75,11 @@ def _format_article_block(result: dict) -> list:
     owner = classification.get("stakeholder_owner", "none")
     verified = classification.get("verified", True)
     bucket = article.get("bucket", "")
+    paywall = article.get("paywall", False)
 
     bucket_icon = BUCKET_EMOJI.get(bucket, "📰")
     unverified_flag = " ⚠️ *UNVERIFIED*" if not verified else ""
+    paywall_flag = " 🔒 *PAYWALL — classify only*" if paywall else ""
 
     blocks = [
         {
@@ -85,7 +87,7 @@ def _format_article_block(result: dict) -> list:
             "text": {
                 "type": "mrkdwn",
                 "text": (
-                    f"{bucket_icon} *<{article['url']}|{article['title']}>*{unverified_flag}\n"
+                    f"{bucket_icon} *<{article['url']}|{article['title']}>*{unverified_flag}{paywall_flag}\n"
                     f"_{article['source']}_ — {article.get('published', '')[:16]}"
                 ),
             },
@@ -100,6 +102,19 @@ def _format_article_block(result: dict) -> list:
             ],
         },
     ]
+
+    summary = article.get("summary", "").strip()
+    if summary:
+        snippet = summary[:300] + "…" if len(summary) > 300 else summary
+        blocks.append(
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": f"*Summary*\n{snippet}",
+                },
+            }
+        )
 
     if angle and angle != "none":
         blocks.append(
@@ -119,6 +134,17 @@ def _format_article_block(result: dict) -> list:
                 "text": {
                     "type": "mrkdwn",
                     "text": "⚠️ This article is from an unverified source. No copy has been generated. Review manually before any action.",
+                },
+            }
+        )
+
+    if paywall:
+        blocks.append(
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": "🔒 Paywalled source. Copy generated from headline and preview only. Read the full article before approving.",
                 },
             }
         )
